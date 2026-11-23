@@ -1,5 +1,13 @@
 import { Hyp3eLogger } from "./logger.mjs";
+import { canStackItems } from "./item-stacks.mjs";
 import { sendSimpleChat } from "../chat/chat.mjs"
+
+function receiveItem(actor, itemData) {
+    // A transferred item arrives outside its previous owner's container.
+    itemData.system.containerId = "";
+    itemData.system.location = "";
+    return actor.createEmbeddedDocuments("Item", [itemData], { hyp3eInventoryCopy: true });
+}
 
 // Coin value constants (in gp-equivalents)
 export const PP_VAL = 5     // Platinum = 1:5 for gold
@@ -192,12 +200,9 @@ export async function buyFromMerchant(buyer, merchant, item) {
         await item.update({ "system.quantity.value": newMerchantQty });
     }
 
-    // Check if the buyer already has this item (match by name & type)
+    // Purchased armor, shields and weapons are delivered individually.
     const existing = buyer.items.find(i =>
-        i.name === item.name &&
-        i.type === item.type &&
-        !i.system.isContainer &&
-        !['armor','shield','weapon'].includes(i.type) // Don’t merge armor, shields, or weapons
+        !['armor','shield','weapon'].includes(i.type) && canStackItems(i, item)
     );
 
     // Add to buyer's existing qty or create new
@@ -231,7 +236,7 @@ export async function buyFromMerchant(buyer, merchant, item) {
             itemData.system.quantity.value = qty;
             itemData.system.quantity.max = qty;
         }
-        await buyer.createEmbeddedDocuments("Item", [itemData]);
+        await receiveItem(buyer, itemData);
 
         const message = `${buyer.displayName} buys ${qty} ${bundlesOf} ${item.name}(s) for ${totalPrice} gp from ${merchant.displayName}.`;
         sendSimpleChat(buyer, "", message);
@@ -346,11 +351,7 @@ export async function sellToMerchant(merchant, seller, item) {
         await item.update({ "system.quantity.value": newSellerQty, "system.quantity.max": newSellerQty });
     }
 
-    // Check if the merchant already has this item (match by name & type)
-    const existing = merchant.items.find(i =>
-        i.name === item.name &&
-        i.type === item.type
-    );
+    const existing = merchant.items.find(i => canStackItems(i, item));
 
     // Add to merchant's existing qty or create new
     let bundlesOf = "";
@@ -382,7 +383,7 @@ export async function sellToMerchant(merchant, seller, item) {
             itemData.system.quantity.value = qty;
             itemData.system.quantity.max = qty;
         }
-        await merchant.createEmbeddedDocuments("Item", [itemData]);
+        await receiveItem(merchant, itemData);
 
         const message = `${merchant.displayName} buys ${qty} ${bundlesOf} ${item.name}(s) for ${totalPrice} gp from ${seller.displayName}.`;
         sendSimpleChat(merchant, "", message);
@@ -614,12 +615,9 @@ export async function transferFromActor(recipient, giver, item) {
   }
   await item.update({ "system.quantity.value": newGiverQty });
 
-  // Check if the recipient already has this item (match by name & type)
+  // Transferred armor, shields and weapons are delivered individually.
   const existing = recipient.items.find(i =>
-    i.name === item.name &&
-    i.type === item.type &&
-    !i.system.isContainer &&
-    !['armor','shield','weapon'].includes(i.type) // Don’t merge armor, shields, or weapons
+    !['armor','shield','weapon'].includes(i.type) && canStackItems(i, item)
   );
 
   // Add to recipient's existing qty or create new
@@ -653,7 +651,7 @@ export async function transferFromActor(recipient, giver, item) {
       itemData.system.quantity.value = qty;
       itemData.system.quantity.max = qty;
     }
-    await recipient.createEmbeddedDocuments("Item", [itemData]);
+    await receiveItem(recipient, itemData);
 
     const message = `${recipient.displayName} takes ${qty} ${bundlesOf} ${item.name}(s) from ${giver.displayName}.`;
     sendSimpleChat(recipient, "", message);
