@@ -7,7 +7,13 @@ globalThis.Item = class {};
 globalThis.foundry = {
   applications: {
     api: { ApplicationV2: class {}, HandlebarsApplicationMixin: base => base },
-    sheets: { ActorSheetV2: class { _onSortItem() { return "sort"; } _onDragOver() {} } }
+    sheets: { ActorSheetV2: class {
+      _onDropItem(event, item) {
+        if (item.parent?.uuid === this.actor.uuid) return this._onSortItem(event, item);
+      }
+      _onSortItem() { return "sort"; }
+      _onDragOver() {}
+    } }
   },
   utils: { deepClone: structuredClone, equals: isDeepStrictEqual, objectsEqual: isDeepStrictEqual }
 };
@@ -71,6 +77,18 @@ function inventory() {
   }
   return { actor, add, sheet, dropOn };
 }
+
+test("dropping a weapon within a character or NPC sheet sorts it without transferring it", async () => {
+  for (const type of ["character", "npc"]) {
+    const { actor, sheet, add, dropOn } = inventory();
+    Object.assign(actor, { type, uuid: "Actor.inventory" });
+    const ordinary = add({ type: "weapon" });
+    const enhanced = add({ type: "weapon", system: { atkMod: 2 } });
+    assert.equal(await sheet._onDropItem(dropOn(ordinary), enhanced), "sort");
+    assert.equal(actor.items.size, 2);
+    assert.equal(enhanced.system.quantity.value, 2);
+  }
+});
 
 test("different same-name items reorder without changing either document or showing a merge highlight", async () => {
   for (const variant of [
