@@ -11,15 +11,23 @@ function stackProperties(item) {
   return source;
 }
 
-export function canStackItems(first, second) {
-  if (!first || !second || first === second || first.name !== second.name || first.type !== second.type) return false;
-  for (const item of [first, second]) {
+// A transferred item arrives outside its previous owner's container.
+export function clearItemContainer(source) {
+  if ("containerId" in source.system) source.system.containerId = "";
+  if ("location" in source.system) source.system.location = "";
+}
+
+export function canStackItems(target, incoming) {
+  if (!target || !incoming || target === incoming || target.name !== incoming.name || target.type !== incoming.type) return false;
+  for (const item of [target, incoming]) {
     if (!item.system.quantity || item.type === "container" || item.system.isContainer) return false;
     // Effects and spell charges belong to individual items.
     if (item.effects.size || item.system.spellcasting?.hasSpells) return false;
   }
   const equals = foundry.utils.equals ?? foundry.utils.objectsEqual;
-  return equals(stackProperties(first), stackProperties(second));
+  const incomingProperties = stackProperties(incoming);
+  if (target.parent !== incoming.parent) clearItemContainer(incomingProperties);
+  return equals(stackProperties(target), incomingProperties);
 }
 
 const pendingStacks = new WeakSet();

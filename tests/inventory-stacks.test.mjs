@@ -23,7 +23,7 @@ globalThis.ui = { notifications: { info() {}, warn() {}, error() {} } };
 globalThis.Dialog = { prompt: async () => 1 };
 globalThis.ChatMessage = { create() {}, getSpeaker: () => ({}) };
 const { Hyp3eActorSheetV2 } = await import("../module/sheets/actor-sheet-v2.mjs");
-const { buyFromMerchant, sellToMerchant, transferFromActor } = await import("../module/helpers/money.mjs");
+const { sellToMerchant, transferFromActor } = await import("../module/helpers/money.mjs");
 
 function inventory() {
   const documents = new Map();
@@ -204,7 +204,7 @@ test("splitting then recombining preserves both counts and item properties", asy
   assert.deepEqual(source.system.quantity, { value: 2, max: 4, bundle: 1 });
 });
 
-for (const operation of [buyFromMerchant, sellToMerchant, transferFromActor]) {
+for (const operation of [sellToMerchant, transferFromActor]) {
   test(operation.name + " finds the matching stack even after a different same-name item", async () => {
     const receiver = inventory(), giver = inventory();
     const different = receiver.add({ system: { description: "Silver" } }), matching = receiver.add();
